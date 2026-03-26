@@ -9,6 +9,7 @@ import os
 import sys
 from dataclasses import dataclass, field
 from dotenv import load_dotenv
+from langchain_anthropic import ChatAnthropic
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
@@ -48,7 +49,7 @@ class ReflectionRun:
     final_answer: str = ""
 
 
-def _require_api_key() -> None:
+def _require_api_keys() -> None:
     load_dotenv()
     if not os.getenv("OPENAI_API_KEY", "").strip():
         print(
@@ -56,18 +57,38 @@ def _require_api_key() -> None:
             file=sys.stderr,
         )
         sys.exit(1)
+    if not os.getenv("ANTHROPIC_API_KEY", "").strip():
+        print(
+            "Missing ANTHROPIC_API_KEY. Set it in .env for the Claude reviewer (see .env.example).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
 
-def _llm(model: str | None = None, temperature: float = 0.3) -> ChatOpenAI:
+def _openai_llm(model: str | None = None, temperature: float = 0.3) -> ChatOpenAI:
     return ChatOpenAI(
         model=model or os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
         temperature=temperature,
     )
 
 
-def run_reflection(user_prompt: str, model: str | None = None) -> ReflectionRun:
-    _require_api_key()
-    llm = _llm(model=model)
+def _reviewer_claude(
+    model: str | None = None, temperature: float = 0.2
+) -> ChatAnthropic:
+    return ChatAnthropic(
+        model=model or os.getenv("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022"),
+        temperature=temperature,
+    )
+
+
+def run_reflection(
+    user_prompt: str,
+    model: str | None = None,
+    reviewer_model: str | None = None,
+) -> ReflectionRun:
+    _require_api_keys()
+    llm = _openai_llm(model=model)
+    reviewer_base = _reviewer_claude(model=reviewer_model)
 
     writer_prompt = ChatPromptTemplate.from_messages(
         [
@@ -100,7 +121,7 @@ Otherwise set review_passed to false and list concise issues and matching improv
             ),
         ]
     )
-    reviewer_llm = llm.with_structured_output(ReviewResult)
+    reviewer_llm = reviewer_base.with_structured_output(ReviewResult)
     reviewer = reviewer_prompt | reviewer_llm
 
     reviser_prompt = ChatPromptTemplate.from_messages(
@@ -168,7 +189,7 @@ def format_report(run: ReflectionRun) -> str:
     lines.append("")
 
     for log in run.cycles:
-        lines.append(f"CYCLE {log.cycle_index} — REVIEWER")
+        lines.append(f"CYCLE {log.cycle_index} — REVIEWER (Claude)")
         lines.append("-" * 72)
         if log.review:
             r = log.review
@@ -216,11 +237,20 @@ def main() -> None:
     parser.add_argument(
         "--model",
         default=None,
-        help="OpenAI model name (default: gpt-4o-mini or OPENAI_MODEL env).",
+        help="OpenAI model for writer/reviser (default: gpt-4o-mini or OPENAI_MODEL env).",
+    )
+    parser.add_argument(
+        "--reviewer-model",
+        default=None,
+        help="Anthropic Claude model for reviewer (default: claude-3-5-sonnet-20241022 or ANTHROPIC_MODEL env).",
     )
     args = parser.parse_args()
 
-    run = run_reflection(args.prompt.strip(), model=args.model)
+    run = run_reflection(
+        args.prompt.strip(),
+        model=args.model,
+        reviewer_model=args.reviewer_model,
+    )
     print(format_report(run))
 
 
