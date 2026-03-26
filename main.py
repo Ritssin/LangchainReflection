@@ -76,7 +76,7 @@ def _reviewer_claude(
     model: str | None = None, temperature: float = 0.2
 ) -> ChatAnthropic:
     return ChatAnthropic(
-        model=model or os.getenv("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022"),
+        model=model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-6"),
         temperature=temperature,
     )
 
@@ -242,7 +242,7 @@ def main() -> None:
     parser.add_argument(
         "--reviewer-model",
         default=None,
-        help="Anthropic Claude model for reviewer (default: claude-3-5-sonnet-20241022 or ANTHROPIC_MODEL env).",
+        help="Anthropic Claude model for reviewer (default: claude-sonnet-4-6 or ANTHROPIC_MODEL env).",
     )
     args = parser.parse_args()
 

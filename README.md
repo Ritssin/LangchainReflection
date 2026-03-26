@@ -55,7 +55,7 @@ Repository: [https://github.com/Ritssin/LangchainReflection](https://github.com/
    Optional environment variables:
 
    - `OPENAI_MODEL` — writer/reviser model (default: `gpt-4o-mini`).
-   - `ANTHROPIC_MODEL` — Claude model for the reviewer (default: `claude-3-5-sonnet-20241022`).
+   - `ANTHROPIC_MODEL` — Claude model for the reviewer (default: `claude-sonnet-4-6`). See [Anthropic models](https://docs.anthropic.com/en/docs/about-claude/models).
 
 ## Run
 
@@ -75,7 +75,7 @@ Optional model flags:
 
 ```bash
 python main.py "Your question here" --model gpt-4o
-python main.py "Your question here" --reviewer-model claude-3-5-haiku-20241022
+python main.py "Your question here" --reviewer-model claude-haiku-4-5
 ```
 
 The program prints a single **report** block: user prompt, **initial answer**, for each cycle the reviewer’s **issues** and **possible improvements** (and the **revised answer** when a revision ran), then the **final response**.
